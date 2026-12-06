@@ -1,0 +1,5 @@
+<?php $categories = $db->getCategories(); ?>
+<section class="page-heading page-heading-row"><div><h1>Kategori artikel</h1><p>Module kategori didaftarkan melalui whitelist router dan memakai template bersama.</p></div><a class="button button-primary" href="<?= e(url('kategori/tambah')) ?>">Tambah kategori</a></section>
+<section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>Nama kategori</th><th>Aksi</th></tr></thead><tbody>
+<?php if ($categories === []): ?><tr><td colspan="2" class="empty-state">Belum ada kategori.</td></tr><?php else: foreach ($categories as $category): ?><tr><td><?= e($category['nama']) ?></td><td class="actions"><a class="button button-small" href="<?= e(url('kategori/ubah', ['id' => (int) $category['id']])) ?>">Ubah</a><form method="post" action="<?= e(url('kategori/hapus', ['id' => (int) $category['id']])) ?>" onsubmit="return confirm('Hapus kategori ini?')"><input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>"><button class="button button-danger button-small" type="submit">Hapus</button></form></td></tr><?php endforeach; endif; ?>
+</tbody></table></div></section>
