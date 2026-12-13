@@ -13,7 +13,8 @@ final class Database
                 $settings['host'],
                 $settings['username'],
                 $settings['password'],
-                $settings['db_name']
+                $settings['db_name'],
+                isset($settings['port']) ? (int) $settings['port'] : null
             );
             $this->conn->set_charset('utf8mb4');
         } catch (mysqli_sql_exception $exception) {
@@ -29,7 +30,7 @@ final class Database
 
     public function getAllUsers(): array
     {
-        return $this->conn->query('SELECT id, nama, email FROM users ORDER BY id DESC')->fetch_all(MYSQLI_ASSOC);
+        return $this->conn->query('SELECT id, nama, email, role FROM users ORDER BY id DESC')->fetch_all(MYSQLI_ASSOC);
     }
 
     public function insertUser(string $nama, string $email): bool
@@ -45,6 +46,26 @@ final class Database
         $stmt->bind_param('i', $id);
         $stmt->execute();
         return $stmt->affected_rows > 0;
+    }
+
+    public function findUserByEmail(string $email): ?array
+    {
+        $stmt = $this->conn->prepare(
+            'SELECT id, nama, email, password_hash, role FROM users WHERE email = ? LIMIT 1'
+        );
+        $stmt->bind_param('s', $email);
+        $stmt->execute();
+        return $stmt->get_result()->fetch_assoc() ?: null;
+    }
+
+    public function registerUser(string $nama, string $email, string $passwordHash): bool
+    {
+        $role = 'user';
+        $stmt = $this->conn->prepare(
+            'INSERT INTO users (nama, email, password_hash, role) VALUES (?, ?, ?, ?)'
+        );
+        $stmt->bind_param('ssss', $nama, $email, $passwordHash, $role);
+        return $stmt->execute();
     }
 
     public function getProducts(string $search = ''): array
