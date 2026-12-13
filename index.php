@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/class/Form.php';
 require_once __DIR__ . '/class/Database.php';
+require_once __DIR__ . '/class/Auth.php';
 require_once __DIR__ . '/class/Mobil.php';
 require_once __DIR__ . '/class/Mahasiswa.php';
 require_once __DIR__ . '/class/Produk.php';
@@ -11,6 +12,13 @@ require_once __DIR__ . '/module/barang/form-helper.php';
 
 $config = require __DIR__ . '/config.php';
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => rtrim($config['base_path'], '/') . '/',
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
@@ -29,6 +37,12 @@ $route = $route === '' ? 'home' : $route;
 
 $routes = [
     'home' => ['module/home.php', 'Dashboard', 'app'],
+    'auth/register' => ['module/auth/register.php', 'Registrasi', 'users'],
+    'auth/login' => ['module/auth/login.php', 'Login', 'users'],
+    'auth/logout' => ['module/auth/logout.php', 'Logout', null],
+    'dashboard/index' => ['module/dashboard/index.php', 'Dashboard Pengguna', null],
+    'profile/index' => ['module/profile/index.php', 'Profil Pengguna', null],
+    'admin/index' => ['module/admin/index.php', 'Panel Admin', null],
     'oop/mobil' => ['module/oop/mobil.php', 'Class Mobil', null],
     'oop/mahasiswa' => ['module/oop/mahasiswa.php', 'Latihan Mahasiswa', null],
     'oop/produk' => ['module/oop/produk.php', 'Latihan Produk', null],
@@ -49,8 +63,23 @@ $routes = [
 ];
 
 $notFound = !isset($routes[$route]);
+$protectedRoutes = [
+    'dashboard/index', 'profile/index', 'admin/index', 'auth/logout', 'database/users',
+    'barang/tambah', 'barang/ubah', 'barang/hapus',
+    'artikel/tambah', 'artikel/ubah', 'artikel/hapus',
+    'kategori/tambah', 'kategori/ubah', 'kategori/hapus',
+];
+$adminRoutes = ['admin/index', 'database/users'];
+$forbidden = false;
+if (!$notFound && in_array($route, $protectedRoutes, true)) {
+    Auth::requireLogin();
+}
+if (in_array($route, $adminRoutes, true) && !Auth::hasRole('admin')) {
+    http_response_code(403);
+    $forbidden = true;
+}
 $pageTitle = $notFound ? 'Halaman Tidak Ditemukan' : $routes[$route][1];
-$databaseProfile = $notFound ? null : $routes[$route][2];
+$databaseProfile = ($notFound || $forbidden) ? null : $routes[$route][2];
 $db = null;
 $databaseError = '';
 if ($databaseProfile !== null) {
@@ -66,6 +95,8 @@ ob_start();
 if ($notFound) {
     http_response_code(404);
     require __DIR__ . '/template/404.php';
+} elseif ($forbidden) {
+    require __DIR__ . '/template/403.php';
 } elseif ($databaseError !== '') {
     http_response_code(503);
     echo '<section class="panel narrow"><h1>Koneksi belum tersedia</h1><p>' . e($databaseError) . '</p><p>Jalankan XAMPP MySQL lalu impor file <code>database.sql</code> melalui phpMyAdmin.</p></section>';

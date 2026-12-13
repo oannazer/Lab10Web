@@ -15,6 +15,7 @@ return [
         'username' => 'root',
         'password' => '',
         'db_name' => 'latihan_oop',
+        'port' => (int) (getenv('LAB11_DB_PORT') ?: '3306'),
     ],
     'demo_user' => 'admin',
     'demo_password' => 'lab10admin',

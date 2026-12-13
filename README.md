@@ -1,4 +1,4 @@
-# Langkah Praktikum 10 PHP OOP dan Framework Modular
+# Langkah Praktikum 10 dan 11 PHP OOP, Framework Modular, Autentikasi, dan Manajemen Sesi
 
 **Nama:** Oan Najmi Zertho  
 **NIM/Kelas:** 321510027 / I.25.3A  
@@ -223,4 +223,184 @@ File .htaccess meneruskan URL ringkas ke index.php. Template header dan footer d
 
 ## Screenshot
 
-Simpan bukti tampilan dengan nama file pada setiap langkah. Setiap gambar menunjukkan hasil halaman untuk langkah yang dijelaskan.
+Screenshot Praktikum 10 yang sudah ada tetap disimpan di folder screenshots. Bagian berikut mencatat pengembangan Praktikum 11 pada base project yang sama.
+
+## Praktikum 11 - Autentikasi dan Manajemen Sesi
+
+Praktikum 11 melanjutkan struktur Lab10Web. Class, halaman OOP, inventaris, artikel, kategori, router, dan template Praktikum 10 tetap digunakan. Fitur tambahan mencakup registrasi, login, logout, session, profil, pembatasan route, dan role admin.
+
+### Perubahan struktur
+
+    class/
+    |-- Auth.php
+    |-- Database.php
+    module/
+    |-- auth/
+    |   |-- register.php
+    |   |-- login.php
+    |   |-- logout.php
+    |-- dashboard/index.php
+    |-- profile/index.php
+    |-- admin/index.php
+    template/403.php
+    migration_modul11.sql
+    assets/auth.css
+
+### 1. Menyiapkan skema akun
+
+Tabel users pada database latihan_oop memerlukan password_hash dan role. Untuk instalasi baru, database.sql sudah membuat kedua kolom tersebut. Untuk database Praktikum 10 yang sudah ada, jalankan migration_modul11.sql satu kali melalui phpMyAdmin. Skrip menambahkan hash sementara sebagai nullable agar akun lama tidak diberi password palsu. Akun lama perlu diberi password baru melalui proses reset yang aman sebelum kolom tersebut diubah menjadi NOT NULL.
+
+    ALTER TABLE users
+        ADD COLUMN password_hash VARCHAR(255) NULL,
+        ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user';
+
+Email tetap unik. Password tidak disimpan sebagai teks biasa. Registrasi publik selalu menetapkan role user dari server.
+
+### 2. Memperluas class Database
+
+Class Database menambahkan findUserByEmail untuk membaca akun dengan prepared statement, serta registerUser untuk menyimpan nama, email, hash, dan role user. Query tidak menerima role dari form publik.
+
+    $hash = password_hash($password, PASSWORD_DEFAULT);
+    $db->registerUser($nama, $email, $hash);
+
+Prepared statement mengikat nilai input sebagai parameter. Duplikasi email ditangani dengan pemeriksaan akun dan constraint unik pada database.
+
+### 3. Membuat class Auth dan memulai session
+
+class/Auth.php menyediakan check, user, hasRole, requireLogin, dan logout. Front controller memulai session sebelum membuat output. Cookie session menggunakan HttpOnly dan SameSite Lax, lalu ID session diperbarui setelah login berhasil.
+
+    session_regenerate_id(true);
+    $_SESSION['user'] = [
+        'id' => (int) $user['id'],
+        'nama' => (string) $user['nama'],
+        'email' => (string) $user['email'],
+        'role' => (string) $user['role'],
+    ];
+
+Password dan hash tidak dimasukkan ke dalam session. Token CSRF digunakan pada form autentikasi dan permintaan logout.
+
+### 4. Menambahkan registrasi dengan validasi
+
+Form registrasi memeriksa nama, format email, panjang password minimal delapan karakter, dan kesesuaian konfirmasi. Server melakukan validasi meskipun browser juga memiliki atribut required dan minlength.
+
+![Form registrasi Praktikum 11](screenshots/13-auth-register.png)
+
+Setelah formulir berhasil dikirim, akun disimpan dengan role user. Kolom password_hash berisi hasil password_hash, bukan password yang diketik.
+
+![Password tersimpan sebagai hash](screenshots/22-auth-password-hash.png)
+
+### 5. Menambahkan login dan verifikasi password
+
+Login mencari akun berdasarkan email lalu memeriksa password dengan password_verify. Pesan gagal bersifat umum agar sistem tidak mengungkap apakah email tertentu sudah terdaftar.
+
+    if ($user && password_verify($password, $user['password_hash'])) {
+        session_regenerate_id(true);
+        $_SESSION['user'] = $sessionUser;
+    }
+
+![Halaman login](screenshots/14-auth-login.png)
+
+![Pesan umum untuk login yang gagal](screenshots/15-auth-login-gagal.png)
+
+### 6. Membatasi dashboard dan menampilkan profil
+
+Route dashboard dan profil memerlukan session login. Informasi nama, email, dan role ditampilkan dengan escaping HTML. Refresh halaman tetap mempertahankan status login karena session disimpan oleh server.
+
+![Dashboard akun setelah login](screenshots/16-auth-dashboard.png)
+
+![Profil pengguna dari data session](screenshots/17-auth-profile.png)
+
+### 7. Melindungi route CRUD lama
+
+Router memeriksa session sebelum menjalankan route perubahan data barang, artikel, dan kategori. Halaman daftar yang bersifat baca tetap dapat diakses. Pemeriksaan ada di sisi server sehingga mengetik URL langsung tidak melewati aturan akses.
+
+| Jenis route | Akses |
+| --- | --- |
+| Daftar barang, artikel, kategori | Publik |
+| Tambah, ubah, hapus barang | Login |
+| Tambah, ubah, hapus artikel | Login |
+| Tambah, ubah, hapus kategori | Login |
+| Dashboard dan profil | Login |
+| Kelola pengguna dan panel admin | Role admin |
+
+### 8. Menguji role admin
+
+Tidak ada pilihan role pada form registrasi. Untuk pengujian lokal, setelah satu akun dibuat, ubah role akun tersebut melalui phpMyAdmin:
+
+    UPDATE users SET role = 'admin' WHERE email = 'alamat-akun-uji@example.com';
+
+Akun role user yang mencoba membuka route admin menerima respons 403 dari server. Route kelola pengguna juga memerlukan role admin. Menyembunyikan menu hanya mengatur tampilan dan tidak menggantikan pemeriksaan route.
+
+![Route admin menolak akun dengan role user](screenshots/18-auth-role-user-403.png)
+
+![Panel admin setelah akun uji memiliki role admin](screenshots/19-auth-role-admin.png)
+
+Route kelola pengguna hanya tampil dan dapat dibuka oleh akun admin.
+
+![Daftar akun untuk admin](screenshots/23-auth-manage-users.png)
+
+### 9. Logout dan pengujian session
+
+Logout hanya menerima metode POST dan memeriksa token CSRF. Data session dihapus, cookie session kedaluwarsa, lalu browser diarahkan ke halaman login. Akses dashboard setelah logout kembali meminta login.
+
+![Halaman login setelah logout](screenshots/20-auth-logout.png)
+
+![Route dashboard meminta login setelah session berakhir](screenshots/21-auth-session-ended.png)
+
+Session tetap aktif saat halaman dimuat ulang selama pengguna belum logout.
+
+![Session masih aktif setelah refresh](screenshots/24-auth-session-refresh.png)
+
+### Daftar route Praktikum 11
+
+| URL | Fungsi | Akses |
+| --- | --- | --- |
+| /auth/register | Membuat akun role user | Publik |
+| /auth/login | Memverifikasi kredensial dan membuat session | Publik |
+| /auth/logout | Menghapus session melalui POST | Login |
+| /dashboard/index | Dashboard akun | Login |
+| /profile/index | Profil dari session | Login |
+| /admin/index | Contoh area khusus admin | Admin |
+| /database/users | Daftar akun dan tautan pendaftaran | Admin |
+
+Route CRUD sebelumnya tetap tercantum pada index.php. Semua route mengarah ke file melalui whitelist.
+
+### Skenario pengujian
+
+| Skenario | Hasil yang diharapkan |
+| --- | --- |
+| Daftar dengan email tidak valid | Registrasi ditolak |
+| Password kurang dari delapan karakter | Registrasi ditolak oleh server |
+| Konfirmasi password berbeda | Registrasi ditolak |
+| Daftar dengan email yang sudah dipakai | Pesan email sudah terdaftar |
+| Registrasi berhasil | Kolom password_hash berisi hash dan role bernilai user |
+| Login dengan password salah | Pesan gagal umum ditampilkan |
+| Login berhasil | ID session diperbarui dan dashboard dapat dibuka |
+| Buka dashboard tanpa login | Browser diarahkan ke halaman login |
+| User membuka route admin | Server mengembalikan 403 |
+| Logout lalu membuka dashboard | Session telah berakhir dan login diminta kembali |
+
+### Kendala dan solusi
+
+| Kendala | Solusi |
+| --- | --- |
+| Kolom password_hash belum ada | Jalankan migration_modul11.sql satu kali pada database Praktikum 10 |
+| Login selalu gagal pada akun lama | Akun lama belum memiliki hash; lakukan reset password, jangan mengisi password teks biasa |
+| Session tidak bertahan | Pastikan session_start dipanggil oleh front controller sebelum output |
+| Terjadi 403 pada route admin | Pastikan akun uji memiliki role admin pada database |
+| Route autentikasi tidak ditemukan | Periksa whitelist router, RewriteBase, dan mod_rewrite Apache |
+
+### Sumber kode utama Praktikum 11
+
+| File | Fungsi |
+| --- | --- |
+| class/Auth.php | Status login, data session, role, dan logout |
+| class/Database.php | Lookup akun dan registrasi dengan prepared statement |
+| index.php | Session, whitelist route, dan proteksi server-side |
+| module/auth/register.php | Validasi dan registrasi password hash |
+| module/auth/login.php | Verifikasi password dan regenerasi session ID |
+| module/auth/logout.php | Logout POST dengan token CSRF |
+| module/dashboard/index.php | Dashboard setelah login |
+| module/profile/index.php | Tampilan profil dari session |
+| module/admin/index.php | Contoh route khusus admin |
+| template/header.php dan template/sidebar.php | Navigasi sesuai status login dan role |

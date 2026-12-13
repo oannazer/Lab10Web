@@ -1,0 +1,11 @@
+.auth-panel{max-width:690px}
+.auth-panel h2{margin-bottom:20px}
+.auth-switch{margin:20px 0 0;color:#75849a;font-size:.87rem}
+.auth-switch a{color:#2867d5;font-weight:700}
+.auth-profile-card{max-width:760px}
+.auth-profile-card .hero-actions{align-items:center}
+.auth-profile-card .hero-actions form{margin:0}
+.nav-logout{display:flex;align-items:center;margin:0}
+.nav-logout button{min-height:38px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:#64748a;font-family:inherit;font-size:.83rem;font-weight:700;cursor:pointer}
+.nav-logout button:hover{background:#fff0ee;color:#a5423c}
+@media(max-width:900px){.nav-logout button{padding:8px 10px}}
