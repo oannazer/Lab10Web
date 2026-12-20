@@ -1,4 +1,4 @@
-# Langkah Praktikum 10 dan 11 PHP OOP, Framework Modular, Autentikasi, dan Manajemen Sesi
+# Langkah Praktikum 10, 11 dan 12 Pemrograman Web
 
 **Nama:** Oan Najmi Zertho  
 **NIM/Kelas:** 321510027 / I.25.3A  
@@ -404,3 +404,201 @@ Route CRUD sebelumnya tetap tercantum pada index.php. Semua route mengarah ke fi
 | module/profile/index.php | Tampilan profil dari session |
 | module/admin/index.php | Contoh route khusus admin |
 | template/header.php dan template/sidebar.php | Navigasi sesuai status login dan role |
+
+## Praktikum 12 Integrasi API REST, JSON, Fetch dan AJAX
+
+Praktikum ini melanjutkan Lab10Web yang sudah memiliki router, CRUD artikel, login, dan session. Halaman Artikel API mengambil serta mengubah data artikel melalui Fetch tanpa memuat ulang halaman. Database dan tabel dari praktikum sebelumnya tetap digunakan.
+
+### Tujuan
+
+1. Membuat endpoint PHP yang mengirim JSON dan status HTTP.
+2. Mengambil daftar artikel dan menampilkan kondisi loading, kosong, dan gagal.
+3. Mengirim artikel dengan POST setelah login serta memvalidasi data di server.
+4. Menguji perubahan dan penghapusan artikel dengan PATCH dan DELETE. Endpoint juga mendukung PUT.
+5. Memeriksa request, response, autentikasi, dan perlindungan CSRF.
+
+### Perubahan struktur dan sumber kode
+
+| File | Fungsi |
+| --- | --- |
+| api/artikel.php | Endpoint JSON untuk membaca dan mengubah artikel |
+| class/Database.php | Menyediakan method artikel dengan prepared statement |
+| module/artikel/api-demo.php | Form, daftar artikel, dan riwayat request |
+| assets/js/artikel-api.js | Fetch, pengiriman form, dan pembaruan DOM |
+| assets/api.css | Tampilan halaman API |
+| index.php | Mendaftarkan route artikel/api-demo |
+| template/header.php dan template/sidebar.php | Menyediakan menu API Artikel |
+
+### Menjalankan halaman
+
+Gunakan Apache, MySQL, database, dan akun login dari Praktikum 10 dan 11 yang sudah berjalan. Buka http://localhost/lab10_php_oop/artikel/api-demo untuk halaman demo. Endpoint langsung tersedia di http://localhost/lab10_php_oop/api/artikel.php. Login melalui menu Login sebelum melakukan perubahan data. Tidak diperlukan pembuatan database baru untuk langkah ini.
+
+### 1. Membuat endpoint GET
+
+Source code: api/artikel.php dan class/Database.php
+
+Endpoint PHP berdiri sendiri sehingga respons tidak tercampur template HTML. GET tanpa ID mengirim daftar artikel dan kategori. Parameter id digunakan untuk membaca satu artikel. Ketika tabel kosong, data berupa array kosong.
+
+    if ($method === 'GET') {
+        if ($id === null) {
+            respond(200, ['success' => true, 'data' => $db->getArticles(), 'categories' => array_column($db->getCategories(), 'nama')]);
+        }
+        $article = $db->findArticle($id);
+        if (!$article) apiError(404, 'Artikel tidak ditemukan.');
+        respond(200, ['success' => true, 'data' => $article]);
+    }
+
+![Respons JSON endpoint](screenshots/33-api-json.png)
+
+### 2. Menampilkan data dengan Fetch
+
+Source code: module/artikel/api-demo.php dan assets/js/artikel-api.js
+
+Route artikel/api-demo membuka halaman demo. JavaScript membaca alamat endpoint dari atribut data pada halaman. Saat halaman dibuka atau tombol Muat ulang data ditekan, fungsi loadArticles menampilkan pesan memuat data dan meminta daftar melalui GET. Hasil kosong menampilkan pesan belum ada artikel. Jika request gagal, pesan kesalahan ditampilkan pada halaman.
+
+    async function request(method = 'GET', id = null, payload = null) {
+        const url = endpoint + (id === null ? '' : `?id=${encodeURIComponent(id)}`);
+        const options = { method, credentials: 'same-origin', headers: { Accept: 'application/json' } };
+        if (method !== 'GET') options.headers['X-CSRF-Token'] = csrf || '';
+        if (payload !== null) {
+            options.headers['Content-Type'] = 'application/json';
+            options.body = JSON.stringify(payload);
+        }
+        const response = await fetch(url, options);
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || `HTTP ${response.status}`);
+        return result;
+    }
+
+Potongan di atas memperlihatkan alur utama. Source lengkap juga mencatat respons dan menangani kegagalan jaringan serta respons yang bukan JSON. Judul dan isi dipasang memakai textContent agar karakter HTML ditampilkan sebagai teks.
+
+![GET dan kondisi daftar kosong](screenshots/25-api-get.png)
+
+### 3. Memeriksa Network
+
+Buka DevTools dengan F12, pilih Network dan filter Fetch/XHR, lalu muat ulang halaman. Pilih artikel.php untuk melihat Headers, status, dan Response. Pada POST, bagian Payload memperlihatkan JSON yang dikirim. Hindari membagikan cookie dan token dari header.
+
+![Network memperlihatkan GET dan status 200](screenshots/35-api-network.jpg)
+
+![Network memperlihatkan POST dan status 401](screenshots/36-api-network-post-headers.png)
+
+![Respons JSON penolakan pada Network](screenshots/37-api-network-post-response.png)
+
+### 4. Melindungi operasi tulis
+
+Source code: api/artikel.php dan class/Auth.php
+
+POST, PUT, PATCH, dan DELETE memerlukan session login. Endpoint memeriksa token CSRF pada header X-CSRF-Token. Jika belum login, endpoint mengembalikan 401 dalam bentuk JSON. Jika token tidak valid, respons menggunakan 403. Hak tulis mengikuti CRUD artikel yang sudah tersedia untuk pengguna login.
+
+    session_start();
+    if (!Auth::check()) {
+        apiError(401, 'Silakan login terlebih dahulu.');
+    }
+    $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+    if (!is_string($token) || !isset($_SESSION['_csrf']) || !hash_equals((string) $_SESSION['_csrf'], $token)) {
+        apiError(403, 'Token keamanan tidak valid. Muat ulang halaman.');
+    }
+
+![POST tanpa login ditolak dengan status 401](screenshots/26-api-unauthorized.png)
+
+### 5. Mengirim form dengan POST
+
+Source code: module/artikel/api-demo.php, assets/js/artikel-api.js, dan class/Database.php
+
+Setelah login, form menampilkan judul, kategori, status, tag, dan isi. Event submit membatalkan pengiriman form biasa lalu mengirim payload JSON. Server memeriksa tipe data, judul, isi, kategori, status, dan panjang tag sebelum menyimpan artikel. POST berhasil mengembalikan 201 dan ID artikel. Daftar dimuat ulang melalui GET.
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const payload = Object.fromEntries(new FormData(form).entries());
+        const result = await request(editingId === null ? 'POST' : 'PATCH', editingId, payload);
+    });
+
+Potongan memperlihatkan inti pengiriman. Implementasi lengkap menangani pesan, status tombol, reset form, dan pemuatan ulang daftar.
+
+![Form artikel setelah login](screenshots/27-api-form.png)
+
+![Validasi POST mengembalikan 400](screenshots/28-api-validasi.png)
+
+![POST berhasil dengan respons 201](screenshots/29-api-post.png)
+
+### 6. Mengubah dan menghapus artikel
+
+Tombol Ubah mengisi form dari data artikel. Saat perubahan disimpan, PATCH mengirim data beserta ID pada query string. Tombol Hapus meminta konfirmasi lalu mengirim DELETE. Query perubahan dan penghapusan menggunakan prepared statement di class Database.
+
+    $stmt = $this->conn->prepare('DELETE FROM artikel WHERE id = ?');
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    return $stmt->affected_rows > 0;
+
+![PATCH berhasil](screenshots/30-api-patch.png)
+
+![DELETE berhasil dan daftar kembali kosong](screenshots/31-api-delete.png)
+
+### 7. Memeriksa data tersimpan
+
+Daftar Fetch menampilkan artikel contoh yang tersimpan. Buka tabel artikel pada database latihan1 di phpMyAdmin untuk memeriksa ID, judul, kategori, status, tag, dan isi.
+
+![Daftar artikel setelah penyimpanan](screenshots/32-api-daftar.png)
+
+![Data artikel di phpMyAdmin](screenshots/34-api-database.png)
+
+### URL dan metode
+
+| Method | URL relatif | Akses | Hasil |
+| --- | --- | --- | --- |
+| GET | api/artikel.php | Publik | 200 daftar artikel dan kategori |
+| GET | api/artikel.php?id=2 | Publik | 200 satu artikel atau 404 |
+| POST | api/artikel.php | Login dan CSRF | 201 artikel baru |
+| PUT | api/artikel.php?id=2 | Login dan CSRF | 200 penggantian data |
+| PATCH | api/artikel.php?id=2 | Login dan CSRF | 200 perubahan data |
+| DELETE | api/artikel.php?id=2 | Login dan CSRF | 200 penghapusan |
+
+ID pada contoh mengikuti data yang tersedia. Untuk POST, PUT, dan PATCH gunakan Content-Type application/json. PUT menerima data artikel lengkap. PATCH mempertahankan field yang tidak dikirim.
+
+Contoh body POST
+
+    {
+      "judul": "Belajar REST API",
+      "kategori": "PHP",
+      "status": "terbit",
+      "tag": "REST, JSON",
+      "isi": "Contoh artikel melalui Fetch."
+    }
+
+Contoh respons berhasil
+
+    {"success":true,"message":"Artikel berhasil ditambahkan.","id":2}
+
+Contoh respons validasi
+
+    {"success":false,"message":"Judul dan isi wajib diisi. Judul maksimal 150 karakter."}
+
+### Status dan debugging
+
+| Status atau kendala | Pemeriksaan |
+| --- | --- |
+| 200 dan 201 | Periksa data atau ID pada respons JSON |
+| 400 | Periksa ID, field wajib, kategori, status, dan bentuk JSON |
+| 401 | Login kembali sebelum mengirim perubahan |
+| 403 | Muat ulang halaman untuk mendapatkan token CSRF yang sesuai session |
+| 404 | Periksa ID artikel dan alamat endpoint |
+| 405 | Gunakan method yang didukung endpoint |
+| 415 | Periksa Content-Type application/json |
+| 500 | Periksa log PHP dan koneksi database di server |
+| Respons bukan JSON | Buka Network dan periksa apakah respons berisi pesan PHP atau HTML |
+| Fetch gagal jaringan | Periksa Apache dan alamat endpoint melalui Network serta Console |
+
+Pengujian melalui halaman demo mencakup GET kosong dan berisi data, POST tanpa login, validasi kosong, POST berhasil, PATCH, dan DELETE. Bukti Network menunjukkan GET dan POST tanpa login. Status lain pada tabel merupakan panduan penanganan dan dapat diuji sesuai kondisi.
+
+### Jawaban pertanyaan pemahaman
+
+1. API adalah antarmuka komunikasi perangkat lunak. REST API mengikuti gaya arsitektur REST dengan resource dan semantik HTTP.
+2. Endpoint adalah alamat yang menerima request untuk suatu resource atau operasi.
+3. GET membaca, POST membuat, PUT mengganti representasi resource, PATCH mengubah sebagian, dan DELETE menghapus.
+4. JSON mudah dibaca dan didukung banyak bahasa pemrograman.
+5. JSON memakai struktur objek atau array dalam teks JSON. Form-urlencoded mengirim pasangan nama dan nilai dengan pengodean URL.
+6. Fetch tidak otomatis gagal untuk status HTTP 400 atau 500. response.ok membantu memeriksa keberhasilan status.
+7. JSON.stringify mengubah objek JavaScript menjadi teks JSON. response.json membaca body respons menjadi nilai JavaScript.
+8. Server harus memvalidasi karena request dapat dikirim langsung tanpa melalui form browser.
+9. Browser dapat mengirim cookie session dalam request yang dipicu situs lain. Token CSRF membantu memastikan request perubahan berasal dari halaman yang sah.
+10. 401 berarti autentikasi diperlukan, 403 berarti akses ditolak, 404 berarti resource tidak ditemukan, dan 500 berarti terjadi kesalahan server.

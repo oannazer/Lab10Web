@@ -7,6 +7,7 @@
 <p class="sidebar-title sidebar-spaced">MODUL APLIKASI</p>
 <a href="<?= e(url('barang/index')) ?>">CRUD barang</a>
 <a href="<?= e(url('artikel/index')) ?>">CRUD artikel</a>
+<a href="<?= e(url('artikel/api-demo')) ?>">API artikel</a>
 <a href="<?= e(url('kategori/index')) ?>">CRUD kategori</a>
 <p class="sidebar-title sidebar-spaced">AKUN</p>
 <?php if (Auth::check()): ?>
