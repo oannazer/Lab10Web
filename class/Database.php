@@ -118,6 +118,14 @@ final class Database
         return $stmt->get_result()->fetch_assoc() ?: null;
     }
 
+    public function createArticle(array $data): int
+    {
+        $stmt = $this->conn->prepare('INSERT INTO artikel (judul, kategori, status, tag, isi) VALUES (?, ?, ?, ?, ?)');
+        $stmt->bind_param('sssss', $data['judul'], $data['kategori'], $data['status'], $data['tag'], $data['isi']);
+        $stmt->execute();
+        return (int) $stmt->insert_id;
+    }
+
     public function saveArticle(array $data, ?int $id = null): bool
     {
         if ($id === null) {

@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="<?= e(url('assets/style.css')) ?>">
     <link rel="stylesheet" href="<?= e(url('assets/layout.css')) ?>">
     <link rel="stylesheet" href="<?= e(url('assets/auth.css')) ?>">
+    <link rel="stylesheet" href="<?= e(url('assets/api.css')) ?>">
 </head>
 <body>
 <header class="site-header">
@@ -16,7 +17,8 @@
         <a class="<?= str_starts_with($route, 'form/') ? 'active' : '' ?>" href="<?= e(url('form/demo')) ?>">Form</a>
         <a class="<?= str_starts_with($route, 'database/') ? 'active' : '' ?>" href="<?= e(url('database/users')) ?>">Database</a>
         <a class="<?= str_starts_with($route, 'barang/') ? 'active' : '' ?>" href="<?= e(url('barang/index')) ?>">Inventaris</a>
-        <a class="<?= str_starts_with($route, 'artikel/') ? 'active' : '' ?>" href="<?= e(url('artikel/index')) ?>">Artikel</a>
+        <a class="<?= str_starts_with($route, 'artikel/') && $route !== 'artikel/api-demo' ? 'active' : '' ?>" href="<?= e(url('artikel/index')) ?>">Artikel</a>
+        <a class="<?= $route === 'artikel/api-demo' ? 'active' : '' ?>" href="<?= e(url('artikel/api-demo')) ?>">API Artikel</a>
         <a class="<?= str_starts_with($route, 'kategori/') ? 'active' : '' ?>" href="<?= e(url('kategori/index')) ?>">Kategori</a>
         <?php if (Auth::check()): ?>
             <a class="<?= str_starts_with($route, 'dashboard/') ? 'active' : '' ?>" href="<?= e(url('dashboard/index')) ?>">Dashboard</a>

@@ -53,6 +53,7 @@ $routes = [
     'barang/ubah' => ['module/barang/ubah.php', 'Ubah Barang', 'app'],
     'barang/hapus' => ['module/barang/hapus.php', 'Hapus Barang', 'app'],
     'artikel/index' => ['module/artikel/index.php', 'Daftar Artikel', 'app'],
+    'artikel/api-demo' => ['module/artikel/api-demo.php', 'Artikel API', null],
     'artikel/tambah' => ['module/artikel/form.php', 'Tambah Artikel', 'app'],
     'artikel/ubah' => ['module/artikel/form.php', 'Ubah Artikel', 'app'],
     'artikel/hapus' => ['module/artikel/hapus.php', 'Hapus Artikel', 'app'],

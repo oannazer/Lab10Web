@@ -1,4 +1,4 @@
-# Screenshot Praktikum 10 dan 11
+# Screenshot Praktikum 10, 11 dan 12
 
 Berikut bukti tampilan untuk tiap langkah. Gambar diambil dari aplikasi Lab10Web yang berjalan secara lokal. Screenshot browser tidak menampilkan pointer.
 
@@ -28,3 +28,21 @@ Berikut bukti tampilan untuk tiap langkah. Gambar diambil dari aplikasi Lab10Web
 | Hash password dan role pada database | 22-auth-password-hash.png |
 | Daftar pengguna khusus admin | 23-auth-manage-users.png |
 | Session aktif setelah refresh | 24-auth-session-refresh.png |
+
+### Praktikum 12
+
+| Langkah | File |
+| --- | --- |
+| GET dan daftar kosong | 25-api-get.png |
+| POST tanpa login | 26-api-unauthorized.png |
+| Form setelah login | 27-api-form.png |
+| Validasi input | 28-api-validasi.png |
+| POST berhasil | 29-api-post.png |
+| PATCH berhasil | 30-api-patch.png |
+| DELETE berhasil | 31-api-delete.png |
+| Daftar artikel | 32-api-daftar.png |
+| JSON endpoint | 33-api-json.png |
+| Tabel database | 34-api-database.png |
+| Network GET | 35-api-network.jpg |
+| Header POST tanpa login pada Network | 36-api-network-post-headers.png |
+| Respons POST tanpa login pada Network | 37-api-network-post-response.png |
