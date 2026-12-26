@@ -110,6 +110,40 @@ final class Database
         return $this->conn->query('SELECT id, judul, kategori, status, tag, isi, created_at FROM artikel ORDER BY id DESC')->fetch_all(MYSQLI_ASSOC);
     }
 
+    public function searchArticles(string $keyword, int $page, int $perPage): array
+    {
+        $pattern = '%' . $keyword . '%';
+        $count = $this->conn->prepare(
+            'SELECT COUNT(*) AS total FROM artikel WHERE judul LIKE ? OR isi LIKE ?'
+        );
+        $count->bind_param('ss', $pattern, $pattern);
+        $count->execute();
+        $total = (int) $count->get_result()->fetch_assoc()['total'];
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = min(max(1, $page), $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $stmt = $this->conn->prepare(
+            'SELECT id, judul, kategori, status, tag, isi, created_at
+             FROM artikel
+             WHERE judul LIKE ? OR isi LIKE ?
+             ORDER BY id DESC
+             LIMIT ? OFFSET ?'
+        );
+        $stmt->bind_param('ssii', $pattern, $pattern, $perPage, $offset);
+        $stmt->execute();
+
+        return [
+            'data' => $stmt->get_result()->fetch_all(MYSQLI_ASSOC),
+            'pagination' => [
+                'current_page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'total_pages' => $totalPages,
+            ],
+        ];
+    }
+
     public function findArticle(int $id): ?array
     {
         $stmt = $this->conn->prepare('SELECT id, judul, kategori, status, tag, isi FROM artikel WHERE id = ?');

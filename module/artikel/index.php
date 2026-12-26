@@ -1,6 +1,31 @@
-<?php $articles = $db->getArticles(); ?>
-<section class="page-heading page-heading-row"><div><h1>Daftar artikel</h1><p>Contoh fitur modular dengan Form dan Database sebagai class library.</p></div><a class="button button-primary" href="<?= e(url('artikel/tambah')) ?>">Tambah artikel</a></section>
-<section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>Judul</th><th>Kategori</th><th>Status</th><th>Tag</th><th>Aksi</th></tr></thead><tbody>
-<?php if ($articles === []): ?><tr><td colspan="5" class="empty-state">Belum ada artikel. Tambahkan artikel pertama.</td></tr><?php else: foreach ($articles as $article): ?>
-<tr><td><strong><?= e($article['judul']) ?></strong><small class="table-subtitle"><?= e(short_text($article['isi'])) ?></small></td><td><?= e($article['kategori']) ?></td><td><span class="status-pill"><?= e($article['status']) ?></span></td><td><?= e($article['tag']) ?></td><td class="actions"><a class="button button-small" href="<?= e(url('artikel/ubah', ['id' => (int) $article['id']])) ?>">Ubah</a><form method="post" action="<?= e(url('artikel/hapus', ['id' => (int) $article['id']])) ?>" onsubmit="return confirm('Hapus artikel ini?')"><input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>"><button class="button button-danger button-small" type="submit">Hapus</button></form></td></tr>
-<?php endforeach; endif; ?></tbody></table></div></section>
+<section class="page-heading page-heading-row">
+    <div><h1>Daftar artikel</h1><p>Cari artikel dan telusuri hasil per halaman tanpa memuat ulang.</p></div>
+    <a class="button button-primary" href="<?= e(url('artikel/tambah')) ?>">Tambah artikel</a>
+</section>
+<section id="artikel-list" class="panel table-panel"
+         data-endpoint="<?= e(url('api/artikel-list.php')) ?>"
+         data-edit-url="<?= e(url('artikel/ubah')) ?>"
+         data-delete-url="<?= e(url('artikel/hapus')) ?>"
+         data-csrf="<?= e(csrf_token()) ?>">
+    <div class="article-toolbar">
+        <label class="form-field article-search">Cari judul atau isi
+            <input id="artikel-search" type="search" maxlength="100" placeholder="Ketik kata kunci artikel" autocomplete="off">
+        </label>
+        <label class="form-field article-page-size">Data per halaman
+            <select id="artikel-page-size">
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+            </select>
+        </label>
+    </div>
+    <p id="artikel-list-status" class="article-list-status" role="status" aria-live="polite">Memuat artikel...</p>
+    <div class="table-scroll">
+        <table>
+            <thead><tr><th>Judul</th><th>Kategori</th><th>Status</th><th>Tag</th><th>Aksi</th></tr></thead>
+            <tbody id="artikel-list-rows"><tr><td colspan="5" class="empty-state">Memuat artikel...</td></tr></tbody>
+        </table>
+    </div>
+    <nav id="artikel-pagination" class="article-pagination" aria-label="Navigasi halaman artikel"></nav>
+</section>
+<script src="<?= e(url('assets/js/artikel-list.js')) ?>" defer></script>

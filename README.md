@@ -602,3 +602,152 @@ Pengujian melalui halaman demo mencakup GET kosong dan berisi data, POST tanpa l
 8. Server harus memvalidasi karena request dapat dikirim langsung tanpa melalui form browser.
 9. Browser dapat mengirim cookie session dalam request yang dipicu situs lain. Token CSRF membantu memastikan request perubahan berasal dari halaman yang sah.
 10. 401 berarti autentikasi diperlukan, 403 berarti akses ditolak, 404 berarti resource tidak ditemukan, dan 500 berarti terjadi kesalahan server.
+
+## Modul 13: Pengujian, debugging, performa, usability, dan pagination AJAX
+
+Bagian ini melanjutkan aplikasi Lab10Web. Modul meminta pengujian fungsional, pemeriksaan kesalahan, audit performa pada dua halaman, evaluasi usability dengan sedikitnya tiga responden, serta pagination dan pencarian artikel tanpa memuat ulang halaman.
+
+### Latihan pagination dan pencarian AJAX
+
+#### Langkah 1: Menyiapkan endpoint daftar artikel
+
+File `api/artikel-list.php` menerima request GET dengan parameter `q`, `page`, dan `per_page`. Endpoint memeriksa panjang kata kunci, nomor halaman positif, ukuran halaman 5, 10, atau 20, serta method request. Hasil dan metadata pagination dikirim sebagai JSON. Kesalahan server dicatat pada log dan detail teknis tidak dikirim kepada browser.
+
+```php
+$rawKeyword = $_GET['q'] ?? '';
+$rawPage = $_GET['page'] ?? '1';
+$rawPerPage = $_GET['per_page'] ?? '10';
+
+if (!is_string($rawKeyword) || mb_strlen(trim($rawKeyword)) > 100) {
+    listResponse(400, ['success' => false, 'message' => 'Kata kunci tidak valid.']);
+}
+if (!is_string($rawPage) || filter_var($rawPage, FILTER_VALIDATE_INT) === false || (int) $rawPage < 1) {
+    listResponse(400, ['success' => false, 'message' => 'Nomor halaman harus positif.']);
+}
+```
+
+Validasi menjaga bentuk parameter tetap sesuai sebelum dipakai untuk query. Nilai pencarian tetap diproses sebagai parameter prepared statement.
+
+#### Langkah 2: Menghitung data dan mengambil satu halaman
+
+Method `searchArticles` di `class/Database.php` menghitung seluruh hasil yang cocok, lalu meminta hanya baris untuk halaman yang diminta menggunakan `LIMIT` dan `OFFSET`. Pencarian berlaku untuk judul dan isi artikel. Halaman yang diminta di luar rentang dipindahkan ke halaman terakhir yang tersedia.
+
+```php
+$count = $this->conn->prepare(
+    'SELECT COUNT(*) AS total FROM artikel WHERE judul LIKE ? OR isi LIKE ?'
+);
+$count->bind_param('ss', $pattern, $pattern);
+
+$stmt = $this->conn->prepare(
+    'SELECT id, judul, kategori, status, tag, isi FROM artikel
+     WHERE judul LIKE ? OR isi LIKE ? ORDER BY id DESC LIMIT ? OFFSET ?'
+);
+```
+
+Prepared statement menjaga kata kunci sebagai nilai, bukan bagian dari susunan SQL. Metadata respons berisi halaman saat ini, jumlah baris per halaman, total hasil, dan jumlah halaman.
+
+#### Langkah 3: Menyediakan kontrol daftar
+
+`module/artikel/index.php` menyediakan kolom pencarian, pilihan 5, 10, atau 20 artikel, area status, tabel, dan navigasi halaman. Endpoint dan URL tindakan diberikan kepada JavaScript melalui atribut `data`. Halaman tetap menyediakan tombol tambah, ubah, dan hapus yang telah ada.
+
+#### Langkah 4: Mengirim request dengan Fetch
+
+`assets/js/artikel-list.js` menunggu 350 milidetik setelah pengguna mengetik sebelum mengirim pencarian. Perubahan kata kunci memulai kembali dari halaman pertama. Request sebelumnya dibatalkan ketika pengguna melakukan pencarian baru. Respons ditampilkan dengan `textContent` dan elemen DOM, sehingga teks artikel tidak ditafsirkan sebagai HTML.
+
+```javascript
+const params = new URLSearchParams({
+    q: input.value.trim(),
+    page: String(currentPage),
+    per_page: pageSize.value
+});
+const response = await fetch(endpoint + '?' + params, {
+    headers: { Accept: 'application/json' },
+    signal: controller.signal,
+    credentials: 'same-origin'
+});
+```
+
+Saat request berjalan, halaman memberi status memuat. Jika hasil kosong, pesan kosong ditampilkan. Jika request gagal, pesan kegagalan ditampilkan dan pengguna dapat memeriksa tab Network atau Console.
+
+### Skenario uji pagination AJAX
+
+| ID | Langkah | Hasil yang diharapkan |
+| --- | --- | --- |
+| AJ-01 | Buka daftar artikel | Berhasil. Satu artikel tampil dan endpoint memberi JSON sukses |
+| AJ-02 | Tekan halaman berikutnya | Belum diuji. Database saat ini hanya memiliki satu artikel |
+| AJ-03 | Tekan halaman sebelumnya | Belum diuji karena halaman kedua belum tersedia |
+| AJ-04 | Cari kata yang cocok | Berhasil. Kata Contoh menampilkan satu artikel |
+| AJ-05 | Cari kata tanpa hasil | Berhasil. Tabel menampilkan keterangan data kosong |
+| AJ-06 | Cari dari halaman terakhir | Belum diuji karena halaman kedua belum tersedia |
+| AJ-07 | Kosongkan pencarian | Berhasil. Daftar kembali menampilkan satu artikel |
+| AJ-08 | Putuskan request atau server | Belum diuji |
+
+Hasil AJ-01, AJ-04, AJ-05, dan AJ-07 diuji pada browser lokal. Navigasi halaman belum dapat dibuktikan karena hanya ada satu artikel di database. Skenario lain masih menjadi target uji.
+
+### Bukti screenshot Modul 13
+
+Screenshot diambil dari halaman lokal tanpa pointer menutupi isi. Data saat pengambilan hanya terdiri dari satu artikel, sehingga bukti halaman kedua belum tersedia.
+
+![Daftar artikel dengan satu data](screenshots/38-modul13-daftar-artikel.png)
+
+![Pencarian dengan hasil yang cocok](screenshots/39-modul13-pencarian-cocok.png)
+
+![Pencarian tanpa hasil](screenshots/40-modul13-hasil-kosong.png)
+
+### Skenario pengujian fungsional utama
+
+| ID | Skenario | Catatan hasil |
+| --- | --- | --- |
+| TC-01 | Login dengan akun valid | Belum dijalankan pada sesi Modul 13 |
+| TC-02 | Login dengan kata sandi salah | Belum dijalankan pada sesi Modul 13 |
+| TC-03 | Akses halaman privat tanpa session | Belum dijalankan pada sesi Modul 13 |
+| TC-04 | Logout dan mencoba tombol Back | Belum dijalankan pada sesi Modul 13 |
+| TC-05 | Kirim form artikel kosong | Belum dijalankan pada sesi Modul 13 |
+| TC-06 | Tambah artikel | Belum dijalankan pada sesi Modul 13 |
+| TC-07 | Ubah artikel | Belum dijalankan pada sesi Modul 13 |
+| TC-08 | Hapus artikel | Belum dijalankan pada sesi Modul 13 |
+| TC-09 | Request API valid | Belum dijalankan pada sesi Modul 13 |
+| TC-10 | Request API tidak valid | Belum dijalankan pada sesi Modul 13 |
+
+### Debugging dan pemeriksaan
+
+Periksa Console untuk kesalahan JavaScript. Di Network, pilih request `artikel-list.php` lalu periksa URL query, status HTTP, waktu, dan respons JSON. Jika status 400, periksa parameter. Jika status 500, baca log PHP dan periksa koneksi database. Jangan masukkan password, token session, atau data pribadi ke screenshot.
+
+Pemeriksaan sintaks PHP berhasil untuk `api/artikel-list.php`, `class/Database.php`, dan `module/artikel/index.php`. Pemeriksaan sintaks JavaScript berhasil untuk `assets/js/artikel-list.js`. Pengujian browser mengonfirmasi respons endpoint, pencarian cocok, hasil kosong, dan reset kata kunci. Uji pagination lintas halaman belum dijalankan karena database hanya memiliki satu artikel.
+
+### Audit performa
+
+Modul meminta audit sedikitnya dua halaman, contohnya daftar artikel dan halaman detail atau form artikel. Catat tanggal, perangkat, jaringan, jumlah request, total data yang ditransfer, resource terbesar, request paling lambat, dan skor Lighthouse bila tersedia. Ukur kondisi awal dan kondisi setelah optimasi dengan lingkungan yang sama.
+
+| Halaman | Kondisi | Request | Data terkirim | Resource terbesar | Catatan |
+| --- | --- | --- | --- | --- | --- |
+| Daftar artikel | Sebelum perubahan | Belum diukur | Belum diukur | Belum diukur | Menunggu MySQL lokal berjalan |
+| Daftar artikel | Setelah pagination AJAX | Belum diukur | Belum diukur | Belum diukur | Menunggu MySQL lokal berjalan |
+| Form artikel | Kondisi sekarang | Belum diukur | Belum diukur | Belum diukur | Ukur lewat Network atau Lighthouse |
+
+Pagination membatasi jumlah baris yang dikirim setiap request. Pengurangan ukuran transfer aktual belum dinyatakan karena pengukuran sebelum dan sesudah belum tersedia.
+
+### Evaluasi usability
+
+Lakukan evaluasi dengan sedikitnya tiga responden nyata. Minta responden menyelesaikan tugas U01 login, U02 mencari artikel, U03 membuat artikel, U04 mengubah artikel, dan U05 logout. Setelah itu minta penilaian skala 1 sampai 5 untuk kejelasan navigasi, kemudahan pencarian, kejelasan form, pesan kesalahan, dan kemudahan mengubah data. Catat kendala dan rekomendasi tanpa nama lengkap atau informasi pribadi.
+
+| Responden | Tugas berhasil | Kendala yang diamati | Nilai rata-rata |
+| --- | --- | --- | --- |
+| R1 | Belum diisi | Belum diisi | Belum diisi |
+| R2 | Belum diisi | Belum diisi | Belum diisi |
+| R3 | Belum diisi | Belum diisi | Belum diisi |
+
+Data responden tidak dibuat-buat. Lengkapi tabel ini ketika evaluasi benar-benar dilakukan.
+
+### Rubrik penilaian modul
+
+| Aspek | Bobot | Bukti yang perlu disiapkan |
+| --- | --- | --- |
+| Skenario uji | 20 persen | Tabel kasus dan hasil aktual |
+| Pengujian fungsional | 20 persen | Bukti tiap fitur berhasil atau gagal |
+| Debugging dan verifikasi | 20 persen | Console, Network, pesan PHP, dan perbaikan |
+| Audit performa | 15 persen | Data dari sedikitnya dua halaman dan kondisi pengujian |
+| Evaluasi usability | 15 persen | Tiga responden nyata dan rangkuman temuan |
+| Laporan | 10 persen | Analisis, kesimpulan, serta bukti pendukung |
+
+Screenshot halaman pertama, pencarian cocok, dan hasil kosong sudah ada pada bagian bukti di atas. Screenshot halaman berikutnya dan request JSON di Network belum tersedia. Tambahkan keduanya setelah data uji mencukupi untuk menghasilkan beberapa halaman. Hindari pointer menutupi konten.

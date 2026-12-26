@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="<?= e(url('assets/layout.css')) ?>">
     <link rel="stylesheet" href="<?= e(url('assets/auth.css')) ?>">
     <link rel="stylesheet" href="<?= e(url('assets/api.css')) ?>">
+    <link rel="stylesheet" href="<?= e(url('assets/pagination.css')) ?>">
 </head>
 <body>
 <header class="site-header">
